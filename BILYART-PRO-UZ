@@ -1,28 +1,84 @@
-name: Build APK
+name: BILYARD PRO ULTRA PRO APK
 
 on:
-  push:
-    branches: [ main, master ]
   workflow_dispatch:
+  push:
+    branches:
+      - main
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
 
-      - uses: actions/setup-java@v4
+    steps:
+      - name: Repository yuklash
+        uses: actions/checkout@v4
+
+      - name: Java 17 o'rnatish
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
 
-      - name: Gradlew ruxsati
-        run: chmod +x gradlew
+      - name: Android SDK sozlash
+        uses: android-actions/setup-android@v3
+
+      - name: Gradle o'rnatish
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.9
+
+      - name: ZIP loyihani avtomatik topish
+        run: |
+          ZIP=$(find . -maxdepth 1 -type f -iname "*.zip" | head -n 1)
+
+          if [ -z "$ZIP" ]; then
+            echo "ZIP fayl topilmadi!"
+            exit 1
+          fi
+
+          echo "Topildi: $ZIP"
+          mkdir -p project
+          unzip -q "$ZIP" -d project
+
+      - name: Android loyihani topish
+        run: |
+          ROOT=$(find project -type f -name "gradlew" -printf '%h\n' | head -n 1)
+
+          if [ -z "$ROOT" ]; then
+            ROOT=$(find project -type f \( -name "settings.gradle" -o -name "settings.gradle.kts" \) -printf '%h\n' | head -n 1)
+          fi
+
+          if [ -z "$ROOT" ]; then
+            echo "Android loyiha topilmadi!"
+            exit 1
+          fi
+
+          echo "BUILD_ROOT=$ROOT" >> $GITHUB_ENV
 
       - name: APK yig'ish
-        run: ./gradlew assembleDebug
+        run: |
+          cd "$BUILD_ROOT"
 
-      - uses: actions/upload-artifact@v4
+          if [ -f gradlew ]; then
+            chmod +x gradlew
+            ./gradlew assembleDebug
+          else
+            gradle assembleDebug
+          fi
+
+      - name: APK faylini saqlash
+        run: |
+          mkdir -p artifacts
+          find project -type f -name "*.apk" -exec cp {} artifacts/ \;
+
+          if [ -z "$(ls -A artifacts)" ]; then
+            echo "APK topilmadi!"
+            exit 1
+          fi
+
+      - name: APK yuklab olishga tayyorlash
+        uses: actions/upload-artifact@v4
         with:
-          name: bilyard-pro-apk
-          path: app/build/outputs/apk/debug/*.apk
+          name: BILYARD-PRO-ULTRA-PRO-APK
+          path: artifacts/*.apk
